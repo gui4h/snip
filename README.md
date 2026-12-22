@@ -14,14 +14,6 @@
   <a href="PERFORMANCE.md">Benchmarks</a>
 </p>
 
-## Use Snip instead of Snipping Tool
-
-Open **… → Win+Shift+S and Print Screen** to route both shortcuts to Snip. The option is off by default. When enabled, closing the window keeps Snip in the system tray. Right-click the tray icon to toggle the shortcuts or quit.
-
-Snip remembers your choice for your Windows account. It uses a keyboard hook while the option is on and records no keystrokes. Turning it off or quitting releases both shortcuts. **Alt+Shift+S** still works with the option off.
-
-To start Snip at sign-in, press **Win+R**, enter `shell:startup` and add a shortcut to `snip.exe` with `--background` after the quoted path.
-
 ## Benchmarks
 
 With both apps running, the selection overlay appeared in **118 ms** for Snip and **592 ms** for Snipping Tool. You can start selecting as soon as the overlay appears, even while the screen is still dimming.
@@ -45,6 +37,8 @@ Run `snip.exe` and press **Alt+Shift+S**. Drag to select a rectangle, trace a fr
 For menus that disappear when you switch windows, set a **3, 5 or 10 second** delay in the main window, then open the menu before the countdown ends.
 
 ![Selecting a region of the screen in Snip](assets/overlay.png)
+
+To use Snip instead of Snipping Tool, enable **… → Win+Shift+S and Print Screen**. To restore the default shortcuts, turn the option off or quit Snip from the system tray.
 
 ## Edit and save
 
