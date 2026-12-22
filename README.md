@@ -18,16 +18,13 @@
 
 With both apps running, the selection overlay appeared in **118 ms** for Snip and **592 ms** for Snipping Tool. You can start selecting as soon as the overlay appears, even while the screen is still dimming.
 
-| Timing | Snip | Snipping Tool | Speedup |
+| Measurement | Snip | Snipping Tool | Improvement |
 | --- | ---: | ---: | ---: |
 | Hotkey to first visible frame | 118 ms | 592 ms | **5.0×** |
 | Launch to main window | 103 ms | 1,537 ms | **14.9×** |
 | Mouse release to clipboard (800 × 400) | 12 ms | 99 ms | **8.3×** |
-
-| Committed memory | Snip | Snipping Tool | Reduction |
-| --- | ---: | ---: | ---: |
-| In the background | 1.8 MB | 41 MB | **96%** |
-| Overlay open | 11.3 MB | 58 MB | **81%** |
+| Background memory | 1.8 MB | 41 MB | **96% less** |
+| Memory with overlay open | 11.3 MB | 58 MB | **81% less** |
 
 Timings are medians from one Windows 11 laptop (i7-7500U, 1080p, 60 Hz) under heavy CPU load. Most measurements predate the final toolbar redesign. Snipping Tool 11.2307.52.0 also supports features Snip leaves out, including video recording.
 
