@@ -1,0 +1,10 @@
+[package]
+name = "windows-link"
+version = "0.101.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "Local stand-in for Microsoft's windows-link; see src/lib.rs"
+publish = false
+
+[lib]
+name = "windows_link"

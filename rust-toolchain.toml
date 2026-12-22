@@ -1,0 +1,5 @@
+# The build is set up for Rust's GNU toolchain, see build.rs. rustup reads this
+# file and fetches the right one.
+[toolchain]
+channel = "stable-x86_64-pc-windows-gnu"
+profile = "minimal"
