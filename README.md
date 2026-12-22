@@ -3,19 +3,53 @@
   <img src="assets/banner-light.png" alt="Snip, a screenshot tool for Windows 11, written in Rust">
 </picture>
 
-**[Download snip.exe](https://github.com/gui4h/snip/releases/latest/download/snip.exe)** · Windows 11 x64 · [Release notes](https://github.com/gui4h/snip/releases/latest)
+Snip is a lightweight screenshot tool for Windows 11, written in Rust using the Win32 API. It combines region, window, full-screen and freeform capture with a built-in editor for quick annotations.
 
-Run Snip and press **Alt+Shift+S** to capture a rectangle, a window, the full screen or a freeform selection. Press **Esc** to cancel.
+Snip takes its cues from Windows Snipping Tool, with a focus on how quickly you can capture and paste. It copies the selection to the clipboard before closing the overlay, then saves the PNG in the background.
+
+**[Download snip.exe](https://github.com/gui4h/snip/releases/latest/download/snip.exe)** · [Release notes](https://github.com/gui4h/snip/releases/latest) · Windows 11 x64 · No installation required
+
+## Benchmarks
+
+With both apps running, the selection overlay appeared in **118 ms** for Snip and **592 ms** for Snipping Tool. You can start selecting as soon as the overlay appears, even while the screen is still dimming.
+
+| Measurement | Snip | Snipping Tool |
+| --- | ---: | ---: |
+| Hotkey to first visible frame | 118 ms | 592 ms |
+| Launch to main window | 103 ms | 1,537 ms |
+| Mouse release to clipboard (800 × 400) | 12 ms | 99 ms |
+| Committed memory in the background | 1.8 MB | 41 MB |
+| Committed memory with the overlay open | 11.3 MB | 58 MB |
+
+Timings are medians from one Windows 11 laptop (i7-7500U, 1080p, 60 Hz) under heavy CPU load. Most measurements predate the final toolbar redesign. Snipping Tool 11.2307.52.0 also supports features Snip leaves out, including video recording.
+
+[Full results, test setup and limitations](PERFORMANCE.md)
+
+## Capture
+
+Run `snip.exe` and press **Alt+Shift+S**. Drag to select a rectangle, trace a freeform outline, click a window or capture the entire screen. Press **Esc** to cancel.
+
+For menus that disappear when you switch windows, set a **3, 5 or 10 second** delay in the main window, then open the menu before the countdown ends.
 
 ![Selecting a region of the screen in Snip](assets/overlay.png)
 
 ## Edit and save
 
-Snip copies each capture to the clipboard, saves the original PNG in your Screenshots folder and opens the editor. Set `SNIP_FOLDER` to change the save location.
+Every capture goes to the clipboard and opens in the editor. Snip also saves the original PNG in your Screenshots folder. Set the `SNIP_FOLDER` environment variable to choose another folder.
 
-Draw, highlight or crop, then press **Ctrl+C** to copy the result or **Ctrl+S** to save it. Closing the editor discards unsaved edits.
+Use the pen or highlighter to mark up the image. Click the active tool again to change its colour or stroke width. You can also erase individual strokes, crop the image or open an existing file.
 
 ![Snip editor with a circled location and highlighted text](assets/editor.png)
+
+| Shortcut | Action |
+| --- | --- |
+| Ctrl+N / Ctrl+O | Start a capture or open an image |
+| Ctrl+Z / Ctrl+Y | Undo or redo |
+| Enter / Esc | Apply or cancel a crop |
+| Ctrl+C | Copy the edited image |
+| Ctrl+S | Save the edited image as a PNG |
+
+Closing the editor discards unsaved edits. The original capture stays on disk.
 
 ## Command line
 
@@ -36,6 +70,6 @@ cargo test --locked
 
 The [desktop test](tests/desktop.rs) takes over the screen and clipboard. Run it separately with `cargo test --test desktop -- --ignored`.
 
-[Performance measurements](PERFORMANCE.md) · [MIT license](LICENSE) · [Third-party licenses](vendor/windows-link)
+[MIT license](LICENSE) · [Third-party licenses](vendor/windows-link)
 
-Snip is an independent project inspired by Windows Snipping Tool. Multi-monitor setups, mixed DPI and HDR are untested.
+Multi-monitor setups, mixed DPI and HDR are untested. Snip is an independent project unaffiliated with Microsoft.
