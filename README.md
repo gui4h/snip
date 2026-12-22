@@ -3,10 +3,15 @@
   <img src="assets/banner-light.png" alt="Snip, a screenshot tool for Windows 11, written in Rust">
 </picture>
 
-Snip is a lightweight screenshot tool for Windows 11 with a built-in editor, written in Rust.
+<p align="center">
+  Snip is a lightweight screenshot tool for Windows 11, built with Rust and the Win32 API.<br>
+  Capture a region, a window or the entire screen, then crop, draw and highlight in the built-in editor.
+</p>
 
 <p align="center">
-  <a href="https://github.com/gui4h/snip/releases/download/v0.1.0/snip.exe" title="Download snip.exe"><strong>v0.1.0</strong></a> &nbsp;·&nbsp; Windows 11 x64 &nbsp;·&nbsp; Portable
+  <a href="https://github.com/gui4h/snip/releases/tag/v0.1.0">v0.1.0</a> &nbsp;·&nbsp;
+  <a href="https://github.com/gui4h/snip/releases/latest/download/snip.exe"><strong>Download for Windows x64</strong></a> &nbsp;·&nbsp;
+  <a href="PERFORMANCE.md">Benchmarks</a>
 </p>
 
 ## Benchmarks
