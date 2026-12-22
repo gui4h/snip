@@ -20,7 +20,7 @@ use windows::core::{BOOL, Error, HSTRING, PCWSTR, Result, w};
 
 use crate::gfx::*;
 use crate::model::{Document, Grip, Ink, Point, Rect, Stroke, View};
-use crate::output;
+use crate::{output, shortcuts};
 use crate::overlay::{self, ARROW_ICON, Mode, Snip, mouse};
 
 pub const CLASS: PCWSTR = w!("SnipMain");
@@ -37,10 +37,12 @@ const NOTICE_TIMER: usize = 2;
 const TIP_TIMER: usize = 3;
 const DELAYS: [u32; 4] = [0, 3, 5, 10];
 const DELAY_LABELS: [&str; 4] = ["No delay", "3-second delay", "5-second delay", "10-second delay"];
-/// The "..." menu: icon, label, shortcut. The second entry needs a snip, as in
-/// Snipping Tool. Its other entries have no counterpart here.
-const MENU: [(char, &str, &str); 2] =
-    [('\u{E838}', "Open file", "Ctrl+O"), ('\u{E8B7}', "Open Screenshots folder", "")];
+const SHORTCUTS: &str = "Win+Shift+S and Print Screen";
+const MENU: [(char, &str, &str); 3] = [
+    ('\u{E838}', "Open file", "Ctrl+O"),
+    ('\u{E765}', SHORTCUTS, ""),
+    ('\u{E8B7}', "Open Screenshots folder", ""),
+];
 
 /// Colours and widths of Snipping Tool.
 const PEN_COLORS: [u32; 30] = [
@@ -175,6 +177,7 @@ enum Action {
     SnipNow(Mode),
     OpenFile,
     ShowFolder,
+    ToggleShortcuts,
     Copy,
     Save,
     Notify(&'static str),
@@ -301,9 +304,14 @@ pub fn create(background: bool) -> Result<HWND> {
         });
         paint_title_bar(hwnd, &theme);
         fit_window(hwnd);
-        if background {
+        if let Err(e) = shortcuts::restore(hwnd) {
+            report(hwnd, &e);
+        }
+        if background || shortcuts::enabled() {
             tray(hwnd, NIM_ADD);
-            hotkey?;
+            if !shortcuts::enabled() {
+                hotkey?;
+            }
         }
         Ok(hwnd)
     }
@@ -413,7 +421,7 @@ fn snip(hwnd: HWND, mode: Mode) -> Result<()> {
         Ok(Some(snip)) => open(hwnd, snip),
         result => {
             // Cancelled or failed: back to how it was before.
-            if visible || with(|e| !e.background) {
+            if visible || (!shortcuts::enabled() && with(|e| !e.background)) {
                 show(hwnd);
             }
             result?;
@@ -484,20 +492,35 @@ fn perform(hwnd: HWND, action: Action) -> Result<()> {
         Action::Move(r) => unsafe {
             SetWindowPos(hwnd, None, r.x, r.y, r.w, r.h, SWP_NOZORDER | SWP_NOACTIVATE)?;
         },
+        Action::ToggleShortcuts => {
+            shortcuts::toggle(hwnd)?;
+            if !with(|e| e.background) {
+                if shortcuts::enabled() {
+                    tray(hwnd, NIM_ADD);
+                } else {
+                    show(hwnd);
+                    tray(hwnd, NIM_DELETE);
+                }
+            }
+            if unsafe { IsWindowVisible(hwnd).as_bool() } {
+                notify(hwnd, if shortcuts::enabled() { "Windows shortcuts on" } else { "Windows shortcuts off" });
+            }
+        }
         Action::TrayMenu => {
             let mut at = POINT::default();
             let _ = unsafe { GetCursorPos(&mut at) };
             // The menu only closes on an outside click if we are in front.
             let _ = unsafe { SetForegroundWindow(hwnd) };
-            match show_menu(hwnd, at, &["New snip", "Open", "Quit"]) {
+            match show_menu(hwnd, at, &["New snip", "Open", SHORTCUTS, "Quit"]) {
                 Some(0) => return perform(hwnd, Action::Snip),
                 Some(1) => show(hwnd),
-                Some(2) => unsafe { DestroyWindow(hwnd)? },
+                Some(2) => return perform(hwnd, Action::ToggleShortcuts),
+                Some(3) => unsafe { DestroyWindow(hwnd)? },
                 _ => {}
             }
         }
         Action::Close => {
-            if with(|e| e.background) {
+            if shortcuts::enabled() || with(|e| e.background) {
                 // Give the screenshot's memory back while idle in the tray.
                 with(|e| {
                     e.open = None;
@@ -520,7 +543,8 @@ fn show_menu(hwnd: HWND, at: POINT, items: &[&str]) -> Option<usize> {
     unsafe {
         let menu = CreatePopupMenu().ok()?;
         for (i, label) in items.iter().enumerate() {
-            let _ = AppendMenuW(menu, MF_STRING, i + 1, &HSTRING::from(*label));
+            let flags = if *label == SHORTCUTS && shortcuts::enabled() { MF_CHECKED } else { MF_STRING };
+            let _ = AppendMenuW(menu, flags, i + 1, &HSTRING::from(*label));
         }
         let picked = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY, at.x, at.y, None, hwnd, None);
         let _ = DestroyMenu(menu);
@@ -557,6 +581,7 @@ fn app_icon(size: SYSTEM_METRICS_INDEX) -> HICON {
 
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     if msg == WM_DESTROY {
+        shortcuts::remove();
         tray(hwnd, NIM_DELETE);
         unsafe { PostQuitMessage(0) };
         return LRESULT(0);
@@ -681,7 +706,7 @@ impl Editor {
     }
 
     fn menu(&self) -> &'static [(char, &'static str, &'static str)] {
-        if self.open.is_some() { &MENU } else { &MENU[..1] }
+        if self.open.is_some() { &MENU } else { &MENU[..2] }
     }
 
     /// Outline of the open list, menu or panel, and the rows to choose from.
@@ -694,7 +719,7 @@ impl Editor {
                 (list.frame, list.rows.to_vec())
             }
             Popup::More => {
-                let (w, n) = (px(if self.open.is_some() { 278 } else { 181 }), self.menu().len() as i32);
+                let (w, n) = (px(300), self.menu().len() as i32);
                 let frame = Rect::new(self.client.w - w, self.bar(), w, n * px(32) + 2 * side);
                 let row = |i| Rect::new(frame.x + side, frame.y + side + i * px(32), w - 2 * side, px(32));
                 (frame, (0..n).map(row).collect())
@@ -902,7 +927,11 @@ impl Editor {
             Button::Row(i) => match popup {
                 Some(Popup::Modes) => self.mode = Mode::ALL[i],
                 Some(Popup::Delays) => self.delay = DELAYS[i],
-                Some(Popup::More) => self.action = Some(if i == 0 { Action::OpenFile } else { Action::ShowFolder }),
+                Some(Popup::More) => self.action = Some(match i {
+                    0 => Action::OpenFile,
+                    1 => Action::ToggleShortcuts,
+                    _ => Action::ShowFolder,
+                }),
                 Some(Popup::Eraser) => self.open.iter_mut().for_each(|o| o.doc.erase_all()),
                 _ => {}
             },
@@ -1286,6 +1315,11 @@ impl Editor {
                     let ink = back(dc, theme, dpi, r, touch(i), false);
                     icon(dc, fonts.icon, glyph, raised(Rect::new(frame.x + 1 + px(12), r.y, px(16), r.h)), ink);
                     text(dc, fonts.text, label, raised(Rect::new(frame.x + px(38), r.y, r.w, r.h)), ink, LEFT);
+                    let shortcut = if label == SHORTCUTS {
+                        if shortcuts::enabled() { "On" } else { "Off" }
+                    } else {
+                        shortcut
+                    };
                     let w = text_width(dc, fonts.small_text, shortcut);
                     let at = Rect::new(frame.right() - 1 - px(12) - w, r.y, w, r.h);
                     text(dc, fonts.small_text, shortcut, at, theme.faint, LEFT);

@@ -1,6 +1,6 @@
 [package]
 name = "snip"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 description = "A small, fast screenshot tool for Windows 11, modelled on Snipping Tool"
 license = "MIT"

@@ -9,10 +9,18 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/gui4h/snip/releases/tag/v0.1.0">v0.1.0</a> &nbsp;·&nbsp;
+  <a href="https://github.com/gui4h/snip/releases/tag/v0.2.0">v0.2.0</a> &nbsp;·&nbsp;
   <a href="https://github.com/gui4h/snip/releases/latest/download/snip.exe"><strong>Download for Windows x64</strong></a> &nbsp;·&nbsp;
   <a href="PERFORMANCE.md">Benchmarks</a>
 </p>
+
+## Use Snip instead of Snipping Tool
+
+Open **… → Win+Shift+S and Print Screen** to route both shortcuts to Snip. The option is off by default. When enabled, closing the window keeps Snip in the system tray. Right-click the tray icon to toggle the shortcuts or quit.
+
+Snip remembers your choice for your Windows account. It uses a keyboard hook while the option is on and records no keystrokes. Turning it off or quitting releases both shortcuts. **Alt+Shift+S** still works with the option off.
+
+To start Snip at sign-in, press **Win+R**, enter `shell:startup` and add a shortcut to `snip.exe` with `--background` after the quoted path.
 
 ## Benchmarks
 
@@ -26,7 +34,7 @@ With both apps running, the selection overlay appeared in **118 ms** for Snip an
 | Background memory | 1.8 MB | 41 MB | **96% less** |
 | Memory with overlay open | 11.3 MB | 58 MB | **81% less** |
 
-Timings are medians from one Windows 11 laptop (i7-7500U, 1080p, 60 Hz) under heavy CPU load. Most measurements predate the final toolbar redesign. Snipping Tool 11.2307.52.0 also supports features Snip leaves out, including video recording.
+These measurements are from the v0.1.0 development cycle. Timings are medians from one Windows 11 laptop (i7-7500U, 1080p, 60 Hz) under heavy CPU load. Most measurements predate the final toolbar redesign. Snipping Tool 11.2307.52.0 also supports features Snip leaves out, including video recording.
 
 [Full results, test setup and limitations](PERFORMANCE.md)
 

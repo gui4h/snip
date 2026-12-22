@@ -7,6 +7,7 @@ mod gfx;
 mod model;
 mod output;
 mod overlay;
+mod shortcuts;
 
 use windows::Win32::Foundation::{E_INVALIDARG, HWND, LPARAM, WPARAM};
 use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
