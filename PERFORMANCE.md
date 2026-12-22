@@ -3,15 +3,15 @@
 Measured on 2026-12-21 against Snipping Tool 11.2307.52.0 on Windows 11
 (10.0.26200), i7-7500U, 1920x1080 at 60 Hz. Medians in milliseconds.
 
-| From trigger to result                    | Snip | Snipping Tool | Faster |
+| From trigger to result                    | Snip | Snipping Tool | Speedup |
 | ----------------------------------------- | ---: | ------------: | -----: |
-| Hotkey, both loaded: overlay appears      |  118 |           592 |   5.0x |
-| Hotkey, both loaded: fade finished        |  417 |           968 |   2.3x |
-| Overlay, not running: appears             |  161 |          1667 |    10x |
-| Overlay, not running: fade finished       |  485 |          1818 |   3.7x |
-| Main window, not running: appears         |  103 |          1537 |    15x |
-| Main window, not running: finished        |  153 |          1864 |    12x |
-| Mouse released to image readable, 800x400 |   12 |            99 |   8.0x |
+| Hotkey, both loaded: overlay appears      |  118 |           592 | **5.0×** |
+| Hotkey, both loaded: fade finished        |  417 |           968 | **2.3×** |
+| Overlay, not running: appears             |  161 |          1667 | **10.4×** |
+| Overlay, not running: fade finished       |  485 |          1818 | **3.7×** |
+| Main window, not running: appears         |  103 |          1537 | **14.9×** |
+| Main window, not running: finished        |  153 |          1864 | **12.2×** |
+| Mouse released to image readable, 800x400 |   12 |            99 | **8.3×** |
 
 | Memory, committed           |    Snip | Snipping Tool |
 | --------------------------- | ------: | ------------: |
