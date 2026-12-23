@@ -73,7 +73,7 @@ fn run() -> Result<()> {
         }
         // The overlay comes first; the window is only built if there is a snip.
         Start::Snip(mode) => match overlay::run(mode)? {
-            Some(snip) => editor::open(editor::create(false)?, snip),
+            Some(snip) => editor::finish(editor::create(false)?, snip, editor::Destination::Editor),
             None => return Ok(()),
         },
     }

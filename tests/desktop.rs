@@ -78,11 +78,18 @@ impl Snip {
 
     /// Waits for the copied image, then closes the editor at once. The snip
     /// must have been saved as well, complete and identical.
-    fn finish(mut self, before: u32) -> (i32, i32, Vec<u32>) {
+    fn finish(self, before: u32) -> (i32, i32, Vec<u32>) {
         let editor = wait_for(LIMIT, || visible_window(w!("SnipMain"))).expect("editor did not open");
+        self.verify(editor, before)
+    }
+
+    fn verify(mut self, editor: HWND, before: u32) -> (i32, i32, Vec<u32>) {
+        let mut pid = 0;
+        unsafe { GetWindowThreadProcessId(editor, Some(&mut pid)) };
+        assert_eq!(pid, self.0.id());
         assert_ne!(unsafe { GetClipboardSequenceNumber() }, before, "nothing was copied");
         let image = clipboard_image().expect("no bitmap on the clipboard");
-        unsafe { PostMessageW(Some(editor), WM_CLOSE, WPARAM(0), LPARAM(0)).unwrap() };
+        unsafe { PostMessageW(Some(editor), WM_QUIT, WPARAM(0), LPARAM(0)).unwrap() };
         self.expect_exit();
         let saved: Vec<_> = std::fs::read_dir(folder()).unwrap().map(|f| f.unwrap().path()).collect();
         let [file] = saved.as_slice() else { panic!("expected one saved snip: {saved:?}") };
@@ -123,7 +130,7 @@ fn assert_shows(image: &(i32, i32, Vec<u32>), left: i32, top: i32, w: i32, h: i3
 #[ignore = "takes over the screen for some seconds"]
 fn every_mode_copies_exactly_what_was_on_screen() {
     unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2).unwrap() };
-    assert!(visible_window(w!("SnipMain")).is_none(), "close Snip before running this test");
+    assert!(unsafe { FindWindowW(w!("SnipMain"), None) }.is_err(), "close Snip before running this test");
     let input = gp::GdiplusStartupInput { GdiplusVersion: 1, ..Default::default() };
     assert_eq!(unsafe { gp::GdiplusStartup(&mut 0, &input, null_mut()) }, gp::Ok);
     std::fs::create_dir(folder()).unwrap();
@@ -131,6 +138,19 @@ fn every_mode_copies_exactly_what_was_on_screen() {
     let _backdrop = Backdrop::show(true, Some(INNER));
     let sequence = || unsafe { GetClipboardSequenceNumber() };
     let (w, h) = screen();
+
+    // Global shortcuts copy and save without showing the resident editor.
+    let before = sequence();
+    let snip = Snip(Command::new(env!("CARGO_BIN_EXE_snip"))
+        .arg("--background").env("SNIP_FOLDER", folder()).spawn().unwrap());
+    let editor = wait_for(LIMIT, || unsafe { FindWindowW(w!("SnipMain"), None).ok() }).unwrap();
+    unsafe { PostMessageW(Some(editor), WM_HOTKEY, WPARAM(1), LPARAM(0)).unwrap() };
+    snip.drag(&[(123, 217), (640, 480)]);
+    wait_for(LIMIT, || std::fs::read_dir(folder()).unwrap().next()).expect("no saved snip").unwrap();
+    // Synchronize with the UI thread after the capture handler has returned.
+    unsafe { SendMessageW(editor, WM_NULL, None, None) };
+    assert!(!unsafe { IsWindowVisible(editor) }.as_bool(), "hotkey opened the editor");
+    assert_shows(&snip.verify(editor, before), 123, 217, 517, 263);
 
     // Rectangle, dragged from bottom right to top left. Snipping Tool gives
     // exactly this size and position for the same drag.
@@ -152,6 +172,9 @@ fn every_mode_copies_exactly_what_was_on_screen() {
     assert_shows(&snip.finish(before), 0, 0, w, h);
 
     let before = sequence();
+    let mut target = RECT::default();
+    unsafe { GetWindowRect(WindowFromPoint(POINT { x: 400, y: 400 }), &mut target).unwrap() };
+    assert_eq!(target, INNER, "the window test target is covered");
     let snip = Snip::start("window");
     snip.drag(&[(400, 400), (401, 400)]);
     let (iw, ih) = (INNER.right - INNER.left, INNER.bottom - INNER.top);

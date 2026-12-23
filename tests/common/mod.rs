@@ -69,17 +69,17 @@ impl Backdrop {
                 ..Default::default()
             });
             let level = if topmost { WS_EX_TOPMOST } else { WINDOW_EX_STYLE(0) };
-            let make = |r: RECT| {
+            let make = |r: RECT, owner: Option<HWND>| {
                 let (w, h) = (r.right - r.left, r.bottom - r.top);
                 let style = WS_POPUP | WS_VISIBLE;
                 let made = CreateWindowExW(
-                    WS_EX_TOOLWINDOW | level, class, w!("backdrop"), style, r.left, r.top, w, h, None, None,
+                    WS_EX_TOOLWINDOW | level, class, w!("backdrop"), style, r.left, r.top, w, h, owner, None,
                     Some(instance), None,
                 );
                 made.unwrap()
             };
             let (w, h) = screen();
-            let main = make(RECT { left: 0, top: 0, right: w, bottom: h });
+            let main = make(RECT { left: 0, top: 0, right: w, bottom: h }, None);
             // Before the inner window exists: this raises the big one.
             let _ = SetForegroundWindow(main);
             if !topmost {
@@ -91,7 +91,8 @@ impl Backdrop {
                 }
             }
             if let Some(r) = inner {
-                make(r);
+                // Keep the target above the backdrop when Windows restores focus.
+                make(r, Some(main));
             }
             send.send(main.0 as usize).unwrap();
             let mut msg = MSG::default();

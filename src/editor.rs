@@ -171,10 +171,16 @@ enum Gesture {
     Width(Ink),
 }
 
+#[derive(Clone, Copy, PartialEq)]
+pub enum Destination {
+    Quick,
+    Editor,
+}
+
 enum Action {
-    Snip,
+    Snip(Destination),
     /// The delay is over, or no delay was set.
-    SnipNow(Mode),
+    SnipNow(Mode, Destination),
     OpenFile,
     ShowFolder,
     ToggleShortcuts,
@@ -222,6 +228,7 @@ struct Editor {
     back: Option<Canvas>,
     mode: Mode,
     delay: u32,
+    pending: Option<Destination>,
     open: Option<Open>,
     tool: Tool,
     /// Tool to go back to after cropping.
@@ -275,6 +282,7 @@ pub fn create(background: bool) -> Result<HWND> {
             back: None,
             mode: Mode::Rectangle,
             delay: 0,
+            pending: None,
             open: None,
             tool: Tool::Ink(Ink::Pen),
             before_crop: Tool::Ink(Ink::Pen),
@@ -317,16 +325,25 @@ pub fn create(background: bool) -> Result<HWND> {
     }
 }
 
-/// Shows a finished snip, copies it and saves it, as Snipping Tool does.
-pub fn open(hwnd: HWND, snip: Snip) {
+/// Both capture paths copy and save. Only explicit editor captures replace the document.
+pub fn finish(hwnd: HWND, snip: Snip, destination: Destination) {
     let image = Arc::new(snip.image);
     let copied = if snip.copied { Ok(()) } else { output::copy(hwnd, &image) };
     let (window, was_copied) = (hwnd.0 as usize, usize::from(copied.is_ok()));
     output::auto_save(Arc::clone(&image), move |saved| match saved {
         // Fails when the window is already gone, and then nobody needs it.
-        Ok(()) => drop(unsafe { PostMessageW(Some(HWND(window as _)), WM_SAVED, WPARAM(was_copied), LPARAM(0)) }),
+        Ok(()) if destination == Destination::Editor => {
+            let _ = unsafe { PostMessageW(Some(HWND(window as _)), WM_SAVED, WPARAM(was_copied), LPARAM(0)) };
+        }
+        Ok(()) => {}
         Err(e) => report(HWND::default(), &e),
     });
+    if destination == Destination::Quick {
+        if let Err(e) = copied {
+            report(HWND::default(), &e);
+        }
+        return;
+    }
     edit(hwnd, image);
     match copied {
         Ok(()) => notify(hwnd, "Snip copied to clipboard"),
@@ -410,15 +427,21 @@ fn fit_window(hwnd: HWND) {
     }
 }
 
-/// Runs the overlay with this window out of the picture.
-fn snip(hwnd: HWND, mode: Mode) -> Result<()> {
+fn snip(hwnd: HWND, mode: Mode, destination: Destination) -> Result<()> {
     if overlay::is_open() {
+        return Ok(());
+    }
+    // A global shortcut must not raise the editor or discard work in progress.
+    if destination == Destination::Quick {
+        if let Some(snip) = overlay::run(mode)? {
+            finish(hwnd, snip, destination);
+        }
         return Ok(());
     }
     let visible = unsafe { IsWindowVisible(hwnd).as_bool() };
     hide(hwnd);
     match overlay::run(mode) {
-        Ok(Some(snip)) => open(hwnd, snip),
+        Ok(Some(snip)) => finish(hwnd, snip, destination),
         result => {
             // Cancelled or failed: back to how it was before.
             if visible || (!shortcuts::enabled() && with(|e| !e.background)) {
@@ -451,15 +474,23 @@ fn hide(hwnd: HWND) {
 
 fn perform(hwnd: HWND, action: Action) -> Result<()> {
     match action {
-        Action::Snip => {
+        Action::Snip(destination) => {
             let (mode, delay) = with(|e| (e.mode, e.delay));
-            if delay == 0 || overlay::is_open() {
-                return snip(hwnd, mode);
+            if with(|e| e.pending.is_some()) {
+                return Ok(());
             }
-            hide(hwnd);
-            unsafe { SetTimer(Some(hwnd), DELAY_TIMER, delay * 1000, None) };
+            if delay == 0 || overlay::is_open() {
+                return snip(hwnd, mode, destination);
+            }
+            if unsafe { SetTimer(Some(hwnd), DELAY_TIMER, delay * 1000, None) } == 0 {
+                return snip(hwnd, mode, destination);
+            }
+            with(|e| e.pending = Some(destination));
+            if destination == Destination::Editor {
+                hide(hwnd);
+            }
         }
-        Action::SnipNow(mode) => snip(hwnd, mode)?,
+        Action::SnipNow(mode, destination) => snip(hwnd, mode, destination)?,
         Action::OpenFile => {
             if let Some(path) = output::ask_open(hwnd)? {
                 edit(hwnd, Arc::new(output::load(&path)?));
@@ -512,7 +543,7 @@ fn perform(hwnd: HWND, action: Action) -> Result<()> {
             // The menu only closes on an outside click if we are in front.
             let _ = unsafe { SetForegroundWindow(hwnd) };
             match show_menu(hwnd, at, &["New snip", "Open", SHORTCUTS, "Quit"]) {
-                Some(0) => return perform(hwnd, Action::Snip),
+                Some(0) => return perform(hwnd, Action::Snip(Destination::Quick)),
                 Some(1) => show(hwnd),
                 Some(2) => return perform(hwnd, Action::ToggleShortcuts),
                 Some(3) => unsafe { DestroyWindow(hwnd)? },
@@ -812,7 +843,7 @@ impl Editor {
                 }
                 return None;
             }
-            WM_HOTKEY => self.action = Some(Action::Snip),
+            WM_HOTKEY => self.action = Some(Action::Snip(Destination::Quick)),
             WM_SAVED => {
                 self.action = Some(Action::Notify(match wp.0 {
                     1 => "Snip copied and saved to Screenshots",
@@ -821,17 +852,17 @@ impl Editor {
             }
             WM_REQUEST => {
                 let mode = wp.0.checked_sub(1).and_then(|i| Mode::ALL.get(i));
-                self.action = Some(mode.map_or(Action::Show, |&m| Action::SnipNow(m)));
+                self.action = Some(mode.map_or(Action::Show, |&m| Action::SnipNow(m, Destination::Editor)));
             }
             WM_TRAY => match lp.0 as u32 {
-                WM_LBUTTONUP => self.action = Some(Action::Snip),
+                WM_LBUTTONUP => self.action = Some(Action::Snip(Destination::Quick)),
                 WM_RBUTTONUP => self.action = Some(Action::TrayMenu),
                 _ => {}
             },
             WM_TIMER => {
                 let _ = unsafe { KillTimer(Some(hwnd), wp.0) };
                 match wp.0 {
-                    DELAY_TIMER => self.action = Some(Action::SnipNow(self.mode)),
+                    DELAY_TIMER => self.action = self.pending.take().map(|d| Action::SnipNow(self.mode, d)),
                     TIP_TIMER => self.tip = self.hover.is_some(),
                     _ => self.notice = None,
                 }
@@ -918,7 +949,7 @@ impl Editor {
     fn click(&mut self, hwnd: HWND, button: Button) {
         let popup = self.popup.take();
         match button {
-            Button::New => self.action = Some(Action::Snip),
+            Button::New => self.action = Some(Action::Snip(Destination::Editor)),
             Button::Mode => self.popup = Some(Popup::Modes),
             Button::Delay => self.popup = Some(Popup::Delays),
             Button::More => self.popup = Some(Popup::More),

@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/gui4h/snip/releases/tag/v0.2.0">v0.2.0</a> &nbsp;·&nbsp;
+  <a href="https://github.com/gui4h/snip/releases/tag/v0.2.1">v0.2.1</a> &nbsp;·&nbsp;
   <a href="https://github.com/gui4h/snip/releases/latest/download/snip.exe"><strong>Download for Windows x64</strong></a> &nbsp;·&nbsp;
   <a href="PERFORMANCE.md">Benchmarks</a>
 </p>
@@ -42,7 +42,7 @@ To use Snip instead of Snipping Tool, enable **… → Win+Shift+S and Print Scr
 
 ## Edit and save
 
-Every capture goes to the clipboard and opens in the editor. Snip also saves the original PNG in your Screenshots folder. Set the `SNIP_FOLDER` environment variable to choose another folder.
+Global shortcuts and tray captures copy the image and save a PNG in your Screenshots folder without opening the editor. Use **New** or **Ctrl+N** in Snip to edit a fresh capture, or **Ctrl+O** to open a saved one. Set the `SNIP_FOLDER` environment variable to choose another folder.
 
 Use the pen or highlighter to mark up the image. Click the active tool again to change its colour or stroke width. You can also erase individual strokes, crop the image or open an existing file.
 
